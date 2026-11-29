@@ -8,7 +8,23 @@
       "name": "Storefront",
       "author": "ultimatejimmy",
       "description": "KOReader plugin to discover, install and update community plugins, patches, fonts and screensavers without leaving your device. Requires KOReader.",
-      "artifacts": []
+      "artifacts": [
+        {
+          "url": "https://github.com/AxBolduc/storefront-kpm/releases/download/v26.11.20/storefront_26.11.20.kpkg",
+          "version": [
+            26,
+            11,
+            20
+          ],
+          "dependencies": [],
+          "supported_platforms": [
+            "kindle",
+            "kindle5",
+            "kindlepw2",
+            "kindlehf"
+          ]
+        }
+      ]
     }
   }
 }
