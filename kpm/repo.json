@@ -1,0 +1,14 @@
+{
+  "manifest_version": 2,
+  "id": "storefront",
+  "name": "Storefront",
+  "description": "KPM packages of Storefront, the KOReader plugin store.",
+  "packages": {
+    "storefront": {
+      "name": "Storefront",
+      "author": "ultimatejimmy",
+      "description": "KOReader plugin to discover, install and update community plugins, patches, fonts and screensavers without leaving your device. Requires KOReader.",
+      "artifacts": []
+    }
+  }
+}

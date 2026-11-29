@@ -1,0 +1,90 @@
+name: Sync upstream release
+
+on:
+  schedule:
+    - cron: '17 */6 * * *'
+  push:
+    branches: [master]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Upstream tag to package (blank = newest)
+        required: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sync
+  cancel-in-progress: false
+
+env:
+  UPSTREAM: ultimatejimmy/storefront.koplugin
+  # Set the repository variable INCLUDE_PRERELEASES=true to ship -beta releases too.
+  INCLUDE_PRERELEASES: ${{ vars.INCLUDE_PRERELEASES || 'false' }}
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Pick upstream release
+        id: pick
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          INPUT_TAG: ${{ github.event.inputs.tag }}
+        run: |
+          if [ -n "$INPUT_TAG" ]; then
+            TAG="$INPUT_TAG"
+          elif [ "$INCLUDE_PRERELEASES" = true ]; then
+            TAG=$(gh release list -R "$UPSTREAM" --exclude-drafts -L 1 --json tagName --jq '.[0].tagName')
+          else
+            TAG=$(gh release view -R "$UPSTREAM" --json tagName --jq .tagName)
+          fi
+          VERSION=$(echo "$TAG" | sed -E 's/^v?([0-9]+\.[0-9]+\.[0-9]+).*/\1/')
+          PRERELEASE=$(gh release view "$TAG" -R "$UPSTREAM" --json isPrerelease --jq .isPrerelease)
+          echo "Upstream $TAG -> v$VERSION (prerelease: $PRERELEASE)"
+          if gh release view "v$VERSION" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "v$VERSION is already published."
+            PUBLISH=false
+          else
+            PUBLISH=true
+          fi
+          # Pushes and PRs only test the packaging, they never publish.
+          if [ "$GITHUB_EVENT_NAME" = push ] || [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            PUBLISH=false
+          fi
+          { echo "tag=$TAG"; echo "version=$VERSION"; echo "prerelease=$PRERELEASE"; echo "publish=$PUBLISH"; } >> "$GITHUB_OUTPUT"
+
+      - name: Build package
+        run: python3 scripts/build_kpkg.py "${{ steps.pick.outputs.tag }}" --repo "$GITHUB_REPOSITORY"
+
+      - name: Test install hooks
+        run: sh scripts/test_install.sh "dist/storefront_${{ steps.pick.outputs.version }}.kpkg"
+
+      - name: Publish release
+        if: steps.pick.outputs.publish == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.pick.outputs.tag }}
+          VERSION: ${{ steps.pick.outputs.version }}
+        run: |
+          FLAGS=""
+          [ "${{ steps.pick.outputs.prerelease }}" = true ] && FLAGS="--prerelease"
+          gh release create "v$VERSION" "dist/storefront_$VERSION.kpkg" $FLAGS \
+            --title "Storefront $TAG" \
+            --notes "KPM package of [Storefront $TAG](https://github.com/$UPSTREAM/releases/tag/$TAG)."
+
+      # Only after the release exists, or KPM would see an artifact it can't download.
+      - name: Commit repo index
+        if: steps.pick.outputs.publish == 'true'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add kpm/repo.json
+          git diff --cached --quiet && exit 0
+          git commit -m "Add Storefront ${{ steps.pick.outputs.tag }}"
+          git pull --rebase
+          git push
