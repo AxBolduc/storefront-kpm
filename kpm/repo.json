@@ -38,6 +38,21 @@
             "kindlepw2",
             "kindlehf"
           ]
+        },
+        {
+          "url": "https://github.com/AxBolduc/storefront-kpm/releases/download/v26.12.18/storefront_26.12.18.kpkg",
+          "version": [
+            26,
+            12,
+            18
+          ],
+          "dependencies": [],
+          "supported_platforms": [
+            "kindle",
+            "kindle5",
+            "kindlepw2",
+            "kindlehf"
+          ]
         }
       ]
     }
